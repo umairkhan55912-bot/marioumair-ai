@@ -1,9 +1,7 @@
-
+from config import BOT_TOKEN as TOKEN, ADMIN_IDS, DB_PATH
 import os
 from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
-
-TOKEN = os.getenv("BOT_TOKEN")
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
@@ -28,7 +26,18 @@ async def analysis(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("📈 Market analysis is being configured.")
 
 async def pairs(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Verified market pairs will be added soon.")
+    await update.message.reply_text(
+        "📊 AVAILABLE CURRENCY PAIRS\n\n"
+        "🌍 NORMAL PAIRS\n"
+        "EUR/USD | GBP/USD\nUSD/JPY | USD/CHF\n"
+        "AUD/USD | USD/CAD\nNZD/USD | EUR/GBP\n"
+        "EUR/JPY | GBP/JPY\nEUR/AUD | GBP/AUD\n"
+        "AUD/JPY | CAD/JPY\nCHF/JPY | NZD/JPY\n"
+        "EUR/CHF | GBP/CHF\nAUD/CAD | NZD/CAD\n\n"
+        "🌙 OTC PAIRS\nEUR/USD OTC\nGBP/USD OTC\n"
+        "USD/JPY OTC\nAUD/USD OTC\n\n"
+        "⚠️ Live OTC data is not connected yet."
+    )
 
 async def timeframes(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("15 sec, 30 sec, 1m, 5m, 10m, 15m, 30m")
@@ -42,21 +51,30 @@ async def demo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("Please practice on a demo account first.")
 
 def main():
-    if not TOKEN:
-        raise RuntimeError("BOT_TOKEN environment variable is missing")
+    base_url = os.getenv("WEBHOOK_URL", "").rstrip("/")
+    path = os.getenv("WEBHOOK_PATH", "")
+    secret = os.getenv("WEBHOOK_SECRET", "")
+    port = int(os.getenv("PORT", "10000"))
+
+    if not all([TOKEN, base_url, path, secret]):
+        raise RuntimeError("Set BOT_TOKEN, WEBHOOK_URL, WEBHOOK_PATH and WEBHOOK_SECRET.")
 
     app = ApplicationBuilder().token(TOKEN).build()
 
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("help", start))
-    app.add_handler(CommandHandler("signals", signals))
-    app.add_handler(CommandHandler("analysis", analysis))
-    app.add_handler(CommandHandler("pairs", pairs))
-    app.add_handler(CommandHandler("timeframes", timeframes))
-    app.add_handler(CommandHandler("risk", risk))
-    app.add_handler(CommandHandler("demo", demo))
+    for command, handler in [
+        ("start", start), ("help", start), ("signals", signals),
+        ("analysis", analysis), ("pairs", pairs),
+        ("timeframes", timeframes), ("risk", risk), ("demo", demo)
+    ]:
+        app.add_handler(CommandHandler(command, handler))
 
-    app.run_polling()
+    app.run_webhook(
+        listen="0.0.0.0",
+        port=port,
+        url_path=path,
+        webhook_url=f"{base_url}/{path}",
+        secret_token=secret
+    )
 
 if __name__ == "__main__":
     main()
